@@ -1,0 +1,50 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Voice CRM Agent for EspoCRM</title>
+<style>
+:root{--bg:#0f1115;--card:#181b22;--line:#2a2f3a;--fg:#e8eaf0;--mut:#8b93a5;--acc:#4f8cff;--rec:#ff4d5e}
+*{box-sizing:border-box}body{margin:0;font:15px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--fg)}
+header{padding:14px 20px;border-bottom:1px solid var(--line)}h1{font-size:17px;margin:0}header p{margin:2px 0 0;color:var(--mut);font-size:13px}
+main{display:grid;grid-template-columns:minmax(300px,380px) 1fr;gap:16px;padding:16px;height:calc(100vh - 66px)}
+@media(max-width:800px){main{grid-template-columns:1fr;height:auto}}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;display:flex;flex-direction:column;min-height:0}
+#log{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:8px;min-height:240px}
+.m{padding:8px 10px;border-radius:10px;max-width:92%}.u{background:#24407a;align-self:flex-end}.a{background:#232834}.s{color:var(--mut);font-size:12px;font-family:ui-monospace,monospace;padding:0 4px}
+.bar{display:flex;gap:8px;padding:10px;border-top:1px solid var(--line)}
+input{flex:1;background:#0f1115;color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:9px}
+button{background:var(--acc);color:#fff;border:0;border-radius:8px;padding:9px 13px;cursor:pointer;font-weight:600}
+#mic{width:44px;border-radius:50%;padding:9px 0}#mic.on{background:var(--rec);animation:p 1s infinite}@keyframes p{50%{opacity:.6}}
+#view{width:100%;border-radius:12px;display:block;background:#000;aspect-ratio:16/10;object-fit:contain}
+.chips{display:flex;flex-wrap:wrap;gap:6px;padding:0 12px 10px}.chips button{background:#232834;font-weight:400;font-size:12px;padding:5px 9px}
+</style></head><body>
+<header><h1>Voice CRM Agent</h1><p>Speak a request. The agent reads the EspoCRM screen and clicks, types and navigates for you.</p></header>
+<main>
+<section class="panel"><div id="log"></div>
+<div class="chips" id="chips"></div>
+<div class="bar"><button id="mic" title="Hold to talk / click to talk">🎤</button><input id="txt" placeholder="Or type a request"><button id="go">Send</button></div></section>
+<section class="panel" style="padding:10px"><img id="view" alt="Live view of the agent's browser"></section>
+</main>
+<script>
+const $=id=>document.getElementById(id),log=$('log');
+const add=(t,c)=>{const d=document.createElement('div');d.className='m '+c;d.textContent=t;log.append(d);log.scrollTop=1e9;return d};
+const step=t=>{const d=document.createElement('div');d.className='s';d.textContent=t;log.append(d);log.scrollTop=1e9};
+['Show me the open leads','Create a contact named Ada Lovelace at Analytical Engines','How many accounts are there?','Create a task to call Ada tomorrow'].forEach(s=>{const b=document.createElement('button');b.textContent=s;b.onclick=()=>send(s);$('chips').append(b)});
+setInterval(()=>{$('view').src='/api/shot?'+Date.now()},800);
+let busy=false;
+function speak(t){if(!window.speechSynthesis)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);speechSynthesis.speak(u)}
+function send(text){
+  text=text.trim();if(!text||busy)return;busy=true;add(text,'u');$('txt').value='';
+  const es=new EventSource('/api/run?text='+encodeURIComponent(text));
+  es.onmessage=e=>{const m=JSON.parse(e.data);
+    if(m.type==='step')step('→ '+m.name+(m.input.text?` "${m.input.text}"`:m.input.route?` ${m.input.route}`:m.input.id?` #${m.input.id}`:''));
+    else if(m.type==='answer'){add(m.answer,'a');speak(m.answer);es.close();busy=false}
+    else if(m.type==='error'){add(m.message,'a');es.close();busy=false}};
+  es.onerror=()=>{es.close();if(busy){busy=false;add('The agent is busy or the hourly limit was reached. Try again shortly.','a')}};
+}
+$('go').onclick=()=>send($('txt').value);$('txt').onkeydown=e=>{if(e.key==='Enter')send($('txt').value)};
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+if(!SR){$('mic').disabled=true;$('mic').title='Voice input needs Chrome or Edge; type instead'}
+else{const r=new SR();r.lang='en-US';r.interimResults=false;let on=false;
+  r.onresult=e=>send(e.results[0][0].transcript);r.onend=()=>{on=false;$('mic').classList.remove('on')};
+  $('mic').onclick=()=>{if(on){r.stop();return}speechSynthesis&&speechSynthesis.cancel();on=true;$('mic').classList.add('on');r.start()}}
+add('Hi. Press the mic and say what you want done in the CRM.','a');
+</script></body></html>
