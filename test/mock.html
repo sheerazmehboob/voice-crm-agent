@@ -1,0 +1,10 @@
+<!doctype html><title>Mock CRM</title><body><main>
+<nav><a href="#Contact">Contacts</a> <a href="#Contact/create">Create Contact</a></nav>
+<div id=v></div>
+<script>
+const rows=JSON.parse(localStorage.c||'[]');
+function r(){const h=location.hash;const v=document.getElementById('v');
+ if(h==='#Contact/create'){v.innerHTML='<h2>Create Contact</h2><label>First Name <input id=f></label><label>Last Name <input id=l></label><button id=s>Save</button><button id=d>Delete all</button>';
+  s.onclick=()=>{rows.push(f.value+' '+l.value);localStorage.c=JSON.stringify(rows);location.hash='#Contact'}}
+ else{v.innerHTML='<h2>Contacts</h2><input placeholder="Search"><ul>'+rows.map(x=>'<li>'+x+'</li>').join('')+'</ul>'}}
+addEventListener('hashchange',r);r();</script></main>
